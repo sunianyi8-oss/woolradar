@@ -40,13 +40,18 @@ UA = ("Mozilla/5.0 (Linux; Android 14; WeaveWoolRadar/1.0) AppleWebKit/537.36 "
 WEEK = "一二三四五六日"
 
 
+def app_timezone():
+    from zoneinfo import ZoneInfo
+    return ZoneInfo(os.environ.get("WOOL_TZ", "Asia/Shanghai"))
+
+
 def now():
-    # 统一按北京时间（GitHub Actions 默认 UTC）
-    try:
-        from zoneinfo import ZoneInfo
-        return datetime.now(ZoneInfo(os.environ.get("WOOL_TZ", "Asia/Shanghai"))).replace(tzinfo=None)
-    except Exception:
-        return datetime.utcnow() + timedelta(hours=8)
+    return datetime.now(app_timezone()).replace(tzinfo=None)
+
+
+def day_start(n=None):
+    n = n or now()
+    return int(datetime(n.year, n.month, n.day, tzinfo=app_timezone()).timestamp())
 
 
 def ts():
@@ -641,7 +646,7 @@ def daily(con, force=False):
     stamp = n.strftime("%Y-%m-%d")
     if not force and state_get(con, "last_daily") == stamp:
         return None
-    day0 = int(datetime(n.year, n.month, n.day).timestamp())
+    day0 = day_start(n)
     items = con.execute("SELECT * FROM items WHERE first_seen>=? ORDER BY urgent DESC, score DESC LIMIT 40", (day0,)).fetchall()
     counts = {c: 0 for c in CAT_ORDER}
     urgent_n = 0
@@ -679,7 +684,7 @@ def esc(s):
 
 def render_dashboard(con):
     n = now()
-    day0 = int(datetime(n.year, n.month, n.day).timestamp())
+    day0 = day_start(n)
     items = con.execute("SELECT * FROM items ORDER BY first_seen DESC LIMIT 200").fetchall()
     today = [it for it in items if it["first_seen"] >= day0]
     urgent = [it for it in items if it["urgent"] and it["first_seen"] >= day0]
@@ -754,7 +759,7 @@ def render_dashboard(con):
     # 信息源状态
     parts.append('<div class="card"><h2>信息源状态</h2><table><tr><th>源</th><th>最近成功</th><th>今日</th><th>错误</th></tr>')
     for s in srcs:
-        ok_tm = datetime.fromtimestamp(s["last_ok"]).strftime("%m-%d %H:%M") if s["last_ok"] else "—"
+        ok_tm = datetime.fromtimestamp(s["last_ok"], app_timezone()).strftime("%m-%d %H:%M") if s["last_ok"] else "—"
         parts.append(f'<tr><td>{esc(s["name"])}</td><td class="{"ok" if s["last_ok"] else "err"}">{ok_tm}</td>'
                      f'<td>{s["last_count"] or 0}</td><td class="err">{esc((s["last_err"] or "")[:60])}</td></tr>')
     parts.append('</table></div></main>')
@@ -775,7 +780,7 @@ def do_check(con):
     res = check(con)
     new_today = con.execute(
         "SELECT COUNT(*) n FROM items WHERE first_seen>=?",
-        (int(datetime(now().year, now().month, now().day).timestamp()),)).fetchone()["n"]
+        (day_start(),)).fetchone()["n"]
     lines = []
     for k, v in res.items():
         lines.append(f"{k}: {v}")
@@ -847,11 +852,11 @@ def main():
         return
 
     if a.cmd == "status":
-        day0 = int(datetime(now().year, now().month, now().day).timestamp())
+        day0 = day_start()
         n = con.execute("SELECT COUNT(*) c FROM items WHERE first_seen>=?", (day0,)).fetchone()["c"]
         print("今日新增:", n)
         for s in con.execute("SELECT * FROM srcs ORDER BY name"):
-            print(" ", s["name"], "ok=", datetime.fromtimestamp(s["last_ok"]).strftime("%m-%d %H:%M") if s["last_ok"] else "-",
+            print(" ", s["name"], "ok=", datetime.fromtimestamp(s["last_ok"], app_timezone()).strftime("%m-%d %H:%M") if s["last_ok"] else "-",
                   "count=", s["last_count"], "err=", (s["last_err"] or "")[:80])
         return
 

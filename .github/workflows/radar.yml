@@ -2,7 +2,7 @@ name: 羊毛雷达巡检
 
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '7,37 * * * *'
   workflow_dispatch:
 
 permissions:
