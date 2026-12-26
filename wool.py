@@ -625,7 +625,7 @@ def hourly(con):
     stamp = n.strftime("%Y-%m-%d %H")
     if state_get(con, "last_hourly") == stamp:
         return None
-    items = _unpushed(con, urgent_only=True, since=ts() - 95 * 60)
+    items = _unpushed(con, urgent_only=True, since=ts() - 24 * 3600)
     if not items:
         state_set(con, "last_hourly", stamp)
         return None
@@ -809,11 +809,13 @@ def main():
         else:
             print(f"跳过抓取（{ts() - last}s 前刚抓过）")
         out = ""
-        if n.hour == 8:
+        daily_sent = False
+        if n.hour >= 8:
             body = daily(con)
             if body:
                 out += "===DAILY===\n" + body + "\n===END===\n"
-        else:
+                daily_sent = True
+        if not daily_sent:
             body = hourly(con)
             if body:
                 out += "===HOURLY===\n" + body + "\n===END===\n"
