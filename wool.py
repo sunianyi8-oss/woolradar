@@ -248,6 +248,23 @@ def load_config():
         return {}
 
 
+def _record_push(title, content):
+    """把最近一次成功推送写入 data/last_push.json，供手机端微信机器人转发读取。"""
+    try:
+        payload = {
+            "id": f"{ts()}-{hashlib.sha1((title + '\n' + content).encode('utf-8')).hexdigest()[:10]}",
+            "title": title or "羊毛雷达",
+            "content": content,
+            "at": now().strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        target = DATA / "last_push.json"
+        tmp = target.with_suffix(".tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(target)
+    except Exception:
+        pass
+
+
 def wxpusher_send(title, content):
     """发一条 WxPusher 通知。返回 (ok, info)。凭据读 config.json / 环境变量。"""
     cfg = (load_config().get("wxpusher") or {})
@@ -284,6 +301,7 @@ def wxpusher_send(title, content):
             for d in (j.get("data") or []):
                 if isinstance(d, dict) and d.get("code") not in (None, 1000):
                     return False, (d.get("status") or str(d)[:200])
+            _record_push(title, content)
             return True, j.get("msg") or "处理成功"
         except Exception as e:  # noqa
             return False, f"{type(e).__name__}: {e}"
@@ -295,6 +313,8 @@ def wxpusher_send(title, content):
             raw = http_get(url, timeout=20)
             j = json.loads(raw.decode("utf-8", "ignore"))
             ok = (j.get("code") == 1000)
+            if ok:
+                _record_push(title, content)
             return ok, j.get("msg") or str(j)[:200]
         except Exception as e:  # noqa
             return False, f"{type(e).__name__}: {e}"

@@ -41,6 +41,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/wool.db data/dashboard.html index.html .nojekyll
+          git add data/wool.db data/dashboard.html data/last_push.json index.html .nojekyll
           git diff --cached --quiet || git commit -m "chore: update woolradar $(date -u +'%Y-%m-%d %H:%M UTC')"
           git push origin HEAD:main
