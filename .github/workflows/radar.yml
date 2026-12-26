@@ -30,8 +30,6 @@ jobs:
           python-version: '3.12'
 
       - name: Run woolradar routine
-        env:
-          WXPUSHER_JSON: ${{ secrets.WXPUSHER_JSON }}
         run: python3 wool.py routine
 
       - name: Publish dashboard for GitHub Pages

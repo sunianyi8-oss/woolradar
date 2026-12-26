@@ -301,7 +301,6 @@ def wxpusher_send(title, content):
             for d in (j.get("data") or []):
                 if isinstance(d, dict) and d.get("code") not in (None, 1000):
                     return False, (d.get("status") or str(d)[:200])
-            _record_push(title, content)
             return True, j.get("msg") or "处理成功"
         except Exception as e:  # noqa
             return False, f"{type(e).__name__}: {e}"
@@ -313,8 +312,6 @@ def wxpusher_send(title, content):
             raw = http_get(url, timeout=20)
             j = json.loads(raw.decode("utf-8", "ignore"))
             ok = (j.get("code") == 1000)
-            if ok:
-                _record_push(title, content)
             return ok, j.get("msg") or str(j)[:200]
         except Exception as e:  # noqa
             return False, f"{type(e).__name__}: {e}"
@@ -713,6 +710,7 @@ def hourly(con):
     body = f"⏰ 整点羊毛汇总 · {n.strftime('%m-%d %H:00')}\n共 {len(items)} 条限量/限时（每整点只推一次）\n\n"
     for i, it in enumerate(items, 1):
         body += fmt_item(it, i) + "\n\n"
+    _record_push("整点羊毛汇总", body)
     con.executemany("UPDATE items SET pushed_hourly=? WHERE id=?", [(stamp, it["id"]) for it in items])
     con.execute("INSERT INTO digests(kind,stamp,body,created_at) VALUES('hourly',?,?,?)", (stamp, body, ts()))
     con.commit()
@@ -760,6 +758,7 @@ def daily(con, force=False, slot=None):
     for i, it in enumerate(rows, 1):
         body += fmt_item(it, i) + "\n\n"
     body += "完整列表与更多福利：https://mrsu.store/\n"
+    _record_push("今日羊毛日报", body)
     stamp = day
     con.executemany("UPDATE items SET pushed_daily=? WHERE id=?", [(stamp, it["id"]) for it in rows])
     con.execute("INSERT INTO digests(kind,stamp,body,created_at) VALUES('daily',?,?,?)", (slot, body, ts()))
