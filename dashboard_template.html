@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050807">
+<title>苏念一专属羊毛雷达 · Freebie Radar</title>
+<meta name="description" content="苏念一专属羊毛雷达（Freebie Radar）：自动巡检 Exskill、LINUX DO、线报酷、OpenRouter、Free for Dev、Epic 等来源，聚合真实福利。">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#050807;--panel:rgba(255,255,255,.045);--panel2:rgba(255,255,255,.075);--line:rgba(255,255,255,.09);--text:#e8f1ec;--muted:#8da39a;--green:#34d399;--green2:#22c55e;--lime:#a3e635;--amber:#fbbf24;--red:#f87171;--radius:18px}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(900px 500px at 10% -8%,rgba(52,211,153,.18),transparent 60%),radial-gradient(700px 500px at 96% 6%,rgba(34,197,94,.10),transparent 60%),#050807}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.35;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at 50% 0%,#000 20%,transparent 72%)}
+a{color:inherit;text-decoration:none}
+button,input,select{font-family:inherit}
+.wrap{max-width:1220px;margin:0 auto;padding:0 20px}
+/* topbar */
+.topbar{position:sticky;top:0;z-index:50;background:rgba(5,8,7,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.topbar .inner{display:flex;align-items:center;gap:16px;justify-content:space-between;padding:12px 0}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,rgba(52,211,153,.25),rgba(34,197,94,.08));border:1px solid rgba(52,211,153,.35);display:grid;place-items:center;color:var(--green);flex:none}
+.logo svg{width:22px;height:22px}
+.brand-title{font-weight:700;font-size:16px;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand-sub{font-size:11px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.top-actions{display:flex;align-items:center;gap:10px;flex:none}
+.live{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+.live .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(52,211,153,.6);animation:pulse 2.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.55)}70%{box-shadow:0 0 0 8px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+.search-wrap{position:relative}
+.search-wrap svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--muted)}
+#search{width:230px;height:36px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--text);padding:0 12px 0 34px;font-size:13px;outline:none;transition:border-color .2s,background .2s}
+#search::placeholder{color:#6f857c}
+#search:focus{border-color:rgba(52,211,153,.55);background:rgba(255,255,255,.08)}
+/* hero */
+.hero{padding:44px 0 10px}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.16em;color:var(--green);border:1px solid rgba(52,211,153,.3);background:rgba(52,211,153,.07);padding:5px 11px;border-radius:999px;text-transform:uppercase}
+.hero h1{font-size:clamp(30px,4.6vw,50px);line-height:1.14;letter-spacing:-.02em;margin:16px 0 12px;font-weight:800}
+.grad{background:linear-gradient(100deg,var(--lime),var(--green) 55%,#2dd4bf);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.sub{color:var(--muted);font-size:14px;max-width:640px;margin:0 0 14px}
+.hero-meta{font-size:12px;color:var(--muted)}
+.hero-meta b{color:#cfe6da}
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:26px 0 8px}
+.stat{position:relative;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,.025));border:1px solid var(--line);border-radius:16px;padding:15px 16px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.stat .num{font-size:27px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat .lbl{font-size:12px;color:var(--muted);margin-top:2px}
+.stat .ico{position:absolute;right:12px;top:12px;opacity:.5}
+.stat .ico svg{width:20px;height:20px}
+.stat.green .num{color:var(--green)}
+.stat.amber .num{color:var(--amber)}
+/* block */
+.block{margin-top:38px}
+.block-head{display:flex;align-items:flex-end;gap:10px;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap}
+.block-head h2{font-size:19px;margin:0;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.block-head h2 .bar{display:inline-block;width:3px;height:16px;border-radius:2px;background:var(--green)}
+.block-head .hint{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.grid.three{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+/* card */
+.card{position:relative;display:flex;flex-direction:column;gap:9px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.028));border:1px solid var(--line);border-radius:var(--radius);padding:16px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;animation:rise .5s both}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.card:hover{transform:translateY(-3px);border-color:rgba(52,211,153,.42);box-shadow:0 14px 44px rgba(0,0,0,.45)}
+.card-top{display:flex;align-items:center;gap:9px}
+.sec-icon{width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--c) 18%,transparent);border:1px solid color-mix(in srgb,var(--c) 42%,transparent);display:grid;place-items:center;color:var(--c);flex:none}
+.sec-icon svg{width:18px;height:18px}
+.badges{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-width:0}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:700;background:linear-gradient(135deg,var(--lime),var(--green));color:#04150d;white-space:nowrap}
+.badge.urgent{background:linear-gradient(135deg,#fde68a,#f59e0b);color:#231302}
+.badge.hot{background:rgba(52,211,153,.16);color:var(--green);border:1px solid rgba(52,211,153,.3)}
+.badge.srcb{background:rgba(255,255,255,.07);color:var(--muted);font-weight:500;max-width:130px;overflow:hidden;text-overflow:ellipsis}
+.fav{margin-left:auto;border:0;background:transparent;color:#6b8078;font-size:19px;line-height:1;cursor:pointer;padding:4px;border-radius:8px;flex:none;transition:color .2s,transform .2s}
+.fav:hover{color:var(--amber);transform:scale(1.12)}
+.fav.on{color:var(--amber)}
+.card h3{margin:1px 0 0;font-size:15px;font-weight:650;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .summary{margin:0;color:var(--muted);font-size:12.5px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:20px}
+.meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);background:rgba(255,255,255,.055);border:1px solid var(--line);border-radius:8px;padding:3px 8px;white-space:nowrap}
+.pill.urgent{color:var(--amber);border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.08)}
+.pill.bad{color:var(--red)}
+.card-foot{display:flex;gap:8px;align-items:center;margin-top:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:34px;padding:0 14px;border-radius:10px;font-size:12.5px;font-weight:600;cursor:pointer;border:1px solid transparent;transition:all .2s;white-space:nowrap}
+.btn-primary{background:linear-gradient(135deg,var(--lime),var(--green));color:#04150d}
+.btn-primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.btn-ghost{background:rgba(255,255,255,.04);border-color:var(--line);color:#cfe0d8}
+.btn-ghost:hover{border-color:rgba(52,211,153,.45);color:var(--green)}
+.btn-amber{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.35);color:var(--amber)}
+.empty{border:1px dashed rgba(255,255,255,.14);border-radius:16px;padding:28px 18px;text-align:center;color:var(--muted);font-size:13px;background:rgba(255,255,255,.02)}
+/* chips */
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.chip{height:32px;padding:0 13px;border-radius:999px;background:rgba(255,255,255,.045);border:1px solid var(--line);color:#b9cbc2;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .2s}
+.chip:hover{border-color:rgba(52,211,153,.4);color:var(--green)}
+.chip.on{background:rgba(52,211,153,.14);border-color:rgba(52,211,153,.55);color:var(--green);font-weight:600}
+.chip .n{font-size:10.5px;opacity:.7;font-variant-numeric:tabular-nums}
+select#sort{height:34px;border-radius:10px;background:rgba(255,255,255,.06);color:var(--text);border:1px solid var(--line);padding:0 10px;font-size:12.5px;outline:none}
+/* reminder */
+.remind-alert{border:1px solid rgba(251,191,36,.4);background:rgba(251,191,36,.09);color:var(--amber);border-radius:12px;padding:10px 13px;font-size:12.5px;margin-bottom:12px}
+.rem-list{display:grid;gap:10px}
+.rem-item{display:flex;gap:12px;align-items:center;justify-content:space-between;background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:14px;padding:12px 14px;flex-wrap:wrap}
+.rem-item h4{margin:0 0 3px;font-size:13.5px}
+.rem-item .rsub{font-size:12px;color:var(--muted)}
+.rem-item .rsub b{color:var(--amber)}
+/* details */
+details.block{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+details.block summary{cursor:pointer;font-size:13.5px;font-weight:600;color:#cfe0d8}
+details.block pre{white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:12.5px;color:var(--muted);line-height:1.65;margin:12px 0 0;max-height:360px;overflow:auto}
+.srcline{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.srcpill{font-size:11.5px;border:1px solid var(--line);border-radius:8px;padding:5px 9px;color:var(--muted);background:rgba(255,255,255,.03)}
+.srcpill.ok{color:#9fe8c8;border-color:rgba(52,211,153,.28)}
+.srcpill.err{color:#fca5a5;border-color:rgba(248,113,113,.3)}
+/* modal */
+.modal-mask{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.68);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-mask[hidden]{display:none}
+.modal{width:min(720px,100%);max-height:88vh;overflow:auto;background:linear-gradient(180deg,rgba(18,26,22,.97),rgba(9,14,12,.98));border:1px solid rgba(255,255,255,.12);border-radius:22px;box-shadow:0 30px 90px rgba(0,0,0,.6);padding:22px}
+.modal h2{margin:8px 0 6px;font-size:20px;line-height:1.35}
+.modal .m-sub{color:var(--muted);font-size:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.modal .m-body{display:grid;gap:9px;margin-top:14px}
+.m-row{display:grid;grid-template-columns:96px 1fr;gap:10px;font-size:13px;border-top:1px solid rgba(255,255,255,.06);padding-top:9px}
+.m-row .k{color:var(--muted)}
+.m-row .v{color:#dbe9e1;word-break:break-word}
+.m-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.close-x{float:right;border:0;background:rgba(255,255,255,.06);color:#cfe0d8;width:30px;height:30px;border-radius:9px;cursor:pointer;font-size:15px}
+footer{padding:38px 0 46px;color:#6f857c;font-size:12px;text-align:center;line-height:1.8}
+footer b{color:#9fb4aa}
+@media (max-width:760px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .topbar .inner{flex-wrap:wrap;gap:10px}
+  .top-actions{width:100%}
+  #search{width:100%}
+  .search-wrap{flex:1}
+  .hero{padding-top:30px}
+  .hero h1{font-size:29px}
+  .grid,.grid.three{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="wrap inner">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3l2.2 5.4L20 10l-5.8 1.6L12 17l-2.2-5.4L4 10l5.8-1.6z"/><circle cx="19" cy="19" r="2"/><path d="M16.5 16.5L14 14"/></svg></div>
+    <div><div class="brand-title">苏念一专属羊毛雷达</div><div class="brand-sub">Freebie Radar</div></div>
+  </div>
+  <div class="top-actions">
+    <div class="live"><span class="dot"></span><span id="liveTxt">云端自动巡检中</span></div>
+    <div class="search-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/></svg><input id="search" type="search" placeholder="搜索福利、来源、关键词…" autocomplete="off"></div>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <span class="kicker">AI MEMBER · GAMES · CLOUD · SHOPPING</span>
+    <h1>把每天真正值得领的<span class="grad">羊毛</span>，<br>放进一个页面里。</h1>
+    <p class="sub">自动巡检 Exskill、LINUX DO、线报酷、OpenRouter、Free for Dev、Epic 等来源，只展示实际抓取到的福利；每条标注来源、截止时间、领取条件与核实状态。</p>
+    <div class="hero-meta">更新于 <b id="updated">--</b> · 来源 <b id="srcCount">--</b> 个 · 数据来自公开源，领取前请核对原文</div>
+  </section>
+
+  <section class="stats" id="stats"></section>
+
+  <section class="block">
+    <div class="block-head"><h2><span class="bar"></span>今日新增福利 <span class="hint" id="todayHint"></span></h2><span class="hint">按综合价值排序</span></div>
+    <div class="grid three" id="grid-today"></div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2><span class="bar"></span>即将截止</h2><span class="hint" id="soonHint"></span></div>
+    <div class="grid three" id="grid-soon"></div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2><span class="bar"></span>热门推荐</h2><span class="hint">高价值 · 免费优先</span></div>
+    <div class="grid three" id="grid-hot"></div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2><span class="bar"></span>分类福利</h2>
+      <select id="sort" aria-label="排序"><option value="score">综合推荐</option><option value="new">最新入库</option><option value="deadline">截止最近</option></select>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="grid" id="grid-all"></div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2><span class="bar"></span>我的到期提醒</h2><span class="hint">保存在本机浏览器</span></div>
+    <div id="remindWrap"></div>
+  </section>
+
+  <details class="block digest"><summary>今日羊毛日报 / 最近摘要</summary><pre id="digest"></pre></details>
+  <details class="block sources"><summary>信息源状态</summary><div id="srcList" class="srcline"></div></details>
+</main>
+
+<footer>苏念一专属羊毛雷达 · Freebie Radar<br><b>数据来自公开来源，仅做信息聚合，不代操作领取。</b> 涉及登录、付款、绑卡、个人信息的步骤请自行核实，本页不提供任何保证。</footer>
+
+<div class="modal-mask" id="modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="福利详情">
+    <button class="close-x" id="modalClose" aria-label="关闭">✕</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script id="wr-data" type="application/json">__DATA__</script>
+<script>
+(function(){
+  const DATA = JSON.parse(document.getElementById('wr-data').textContent || '{}');
+  const ITEMS = DATA.items || [];
+  const SRC = DATA.sources || [];
+  const TODAY = DATA.today || '';
+  const SEC_LABEL = {ai:'AI会员',games:'免费游戏',software:'软件限免',dev:'开发者福利',shopping:'购物优惠',life:'生活福利',other:'其他福利'};
+  const SEC_ORDER = ['ai','games','software','dev','shopping','life','other'];
+  const SEC_COLOR = {ai:'#34d399',games:'#f472b6',software:'#60a5fa',dev:'#a78bfa',shopping:'#fbbf24',life:'#2dd4bf',other:'#94a3b8'};
+  const ICONS = {
+    ai:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>',
+    games:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="10" rx="5"/><path d="M7 10.5v3M5.5 12h3M15.5 11h.01M18 13h.01"/></svg>',
+    software:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h6v6H9z"/></svg>',
+    dev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg>',
+    shopping:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h15l-1.5 9.5a2 2 0 01-2 1.7H8.5a2 2 0 01-2-1.7z"/><path d="M9 7a3 3 0 016 0"/></svg>',
+    life:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12l2.4 2.4 4.6-5"/></svg>',
+    other:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4M12 15.5h.01"/></svg>'
+  };
+  const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const store = {get(k,d){try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch(e){return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+  let favs = new Set(store.get('wr_favs_v1', []));
+  let claimed = store.get('wr_claimed_v1', {});
+  const state = {chip:'all', q:'', sort:'score'};
+
+  function daysLeft(dl){
+    if(!dl) return null;
+    const end = new Date(dl + 'T23:59:59+08:00').getTime();
+    return (end - Date.now()) / 86400000;
+  }
+  function cdText(dl){
+    if(!dl) return '未注明截止';
+    const d = daysLeft(dl);
+    if(d === null) return '未注明截止';
+    if(d <= 0) return '已截止';
+    if(d < 1) return '仅剩 ' + Math.max(1, Math.ceil(d*24)) + ' 小时';
+    return '剩 ' + Math.ceil(d) + ' 天';
+  }
+  function isSoon(it){ const d = daysLeft(it.deadline); return d !== null && d > -1 && d <= 3; }
+  function isFav(id){ return favs.has(id); }
+  function toggleFav(id){ if(favs.has(id)) favs.delete(id); else favs.add(id); store.set('wr_favs_v1', [...favs]); renderAllGrid(); renderToday(); renderSoon(); renderHot(); if(modalItem && modalItem.id===id) openModal(modalItem); }
+  function badgeHTML(it){
+    let b = '';
+    if(it.free) b += '<span class="badge">免费</span>';
+    else if(it.urgent) b += '<span class="badge urgent">限时</span>';
+    else if(it.score >= 58) b += '<span class="badge hot">推荐</span>';
+    return b;
+  }
+  function cardHTML(it){
+    const sec = it.section || 'other';
+    const dl = it.deadline ? '<span class="pill ' + (isSoon(it)?'urgent':'') + '">⏳ ' + esc(cdText(it.deadline)) + '</span>' : '<span class="pill">截止未注明</span>';
+    return '<article class="card" data-id="' + esc(it.id) + '">' +
+      '<div class="card-top"><span class="sec-icon" style="--c:' + (SEC_COLOR[sec]||'#34d399') + '">' + (ICONS[sec]||ICONS.other) + '</span>' +
+      '<div class="badges">' + badgeHTML(it) + '<span class="badge srcb">' + esc(it.src||'来源') + '</span></div>' +
+      '<button class="fav ' + (isFav(it.id)?'on':'') + '" data-fav="' + esc(it.id) + '" aria-label="收藏" title="收藏">' + (isFav(it.id)?'★':'☆') + '</button></div>' +
+      '<h3>' + esc(it.title) + '</h3>' +
+      '<p class="summary">' + esc((it.summary||'暂无摘要，点击查看详情与原文。').slice(0,120)) + '</p>' +
+      '<div class="meta">' + dl + '<span class="pill">' + esc(it.cost||'费用见原文') + '</span>' + (it.verified? '<span class="pill">' + esc(it.verified) + '</span>':'') + '</div>' +
+      '<div class="card-foot"><button class="btn btn-ghost" data-detail="' + esc(it.id) + '">查看详情</button>' +
+      '<a class="btn btn-primary" href="' + esc(it.url||'#') + '" target="_blank" rel="noopener">去领取 ↗</a></div></article>';
+  }
+  function emptyHTML(txt){ return '<div class="empty">' + esc(txt) + '</div>'; }
+  function byQuery(list){
+    const q = state.q.trim().toLowerCase();
+    if(!q) return list;
+    return list.filter(it => ((it.title||'')+' '+(it.summary||'')+' '+(it.src||'')+' '+(SEC_LABEL[it.section]||'')).toLowerCase().includes(q));
+  }
+  function sortList(list, mode){
+    const a = [...list];
+    if(mode === 'new') a.sort((x,y)=> (y.first_seen||0)-(x.first_seen||0));
+    else if(mode === 'deadline') a.sort((x,y)=> (x.deadline||'9999').localeCompare(y.deadline||'9999'));
+    else a.sort((x,y)=> (y.score||0)-(x.score||0) || (y.first_seen||0)-(x.first_seen||0));
+    return a;
+  }
+  function renderStats(){
+    const todayItems = ITEMS.filter(i => i.day === TODAY);
+    const soon = ITEMS.filter(isSoon);
+    const urgent = ITEMS.filter(i => i.urgent);
+    const tiles = [
+      ['今日新增', todayItems.length, 'green', 'spark'],
+      ['即将截止 · 3天内', soon.length, 'amber', 'clock'],
+      ['限时 / 限量', urgent.length, '', 'bolt'],
+      ['收录福利', ITEMS.length, '', 'gift']
+    ];
+    document.getElementById('stats').innerHTML = tiles.map(([l,v,c,ic]) => {
+      const svg = ic==='spark' ? ICONS.ai : ic==='clock' ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>' : ic==='bolt' ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M13 3L5 13.5h5.5L9 21l8-10.5h-5.5z"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="8" width="16" height="12" rx="2.5"/><path d="M12 8v12M4 12h16M8 5h8"/></svg>';
+      return '<div class="stat ' + c + '"><div class="ico">' + svg + '</div><div class="num">' + v + '</div><div class="lbl">' + l + '</div></div>';
+    }).join('');
+    const sc = document.getElementById('srcCount'); if(sc) sc.textContent = SRC.length;
+    const up = document.getElementById('updated'); if(up) up.textContent = DATA.generated_at || '--';
+  }
+  function renderToday(){
+    const arr = sortList(byQuery(ITEMS.filter(i=>i.day===TODAY)), 'score').slice(0,9);
+    const el = document.getElementById('grid-today');
+    el.innerHTML = arr.length ? arr.map(cardHTML).join('') : emptyHTML('今天还没有新抓到的福利，晚点再来看看。');
+    document.getElementById('todayHint').textContent = '共 ' + ITEMS.filter(i=>i.day===TODAY).length + ' 条';
+  }
+  function renderSoon(){
+    const arr = sortList(byQuery(ITEMS.filter(isSoon)), 'deadline').slice(0,9);
+    const el = document.getElementById('grid-soon');
+    el.innerHTML = arr.length ? arr.map(cardHTML).join('') : emptyHTML('近 3 天没有带明确截止时间的福利。');
+    document.getElementById('soonHint').textContent = '3 天内截止 · ' + ITEMS.filter(isSoon).length + ' 条';
+  }
+  function renderHot(){
+    const arr = sortList(byQuery(ITEMS), 'score').slice(0,6);
+    const el = document.getElementById('grid-hot');
+    el.innerHTML = arr.length ? arr.map(cardHTML).join('') : emptyHTML('暂无数据。');
+  }
+  function renderChips(){
+    const counts = {all: ITEMS.length};
+    SEC_ORDER.forEach(s => counts[s] = ITEMS.filter(i=>i.section===s).length);
+    const defs = [['all','全部'],['ai','AI会员'],['games','免费游戏'],['software','软件限免'],['dev','开发者福利'],['shopping','购物优惠'],['life','生活福利'],['fav','我的收藏']];
+    document.getElementById('chips').innerHTML = defs.map(([k,l]) => {
+      const n = k === 'fav' ? favs.size : (counts[k]||0);
+      return '<button class="chip ' + (state.chip===k?'on':'') + '" data-chip="' + k + '">' + l + '<span class="n">' + n + '</span></button>';
+    }).join('');
+  }
+  function renderAllGrid(){
+    let list = ITEMS;
+    if(state.chip === 'fav') list = list.filter(i=>favs.has(i.id));
+    else if(state.chip !== 'all') list = list.filter(i=>i.section===state.chip);
+    list = sortList(byQuery(list), state.sort);
+    const el = document.getElementById('grid-all');
+    el.innerHTML = list.length ? list.map(cardHTML).join('') : emptyHTML(state.chip==='fav' ? '还没有收藏。点卡片右上角的 ☆ 收藏喜欢的福利。' : '当前筛选下没有数据。');
+    renderChips();
+  }
+  function renderReminders(){
+    const wrap = document.getElementById('remindWrap');
+    const list = Object.values(claimed).map(c => {
+      const it = ITEMS.find(i=>i.id===c.id) || c;
+      const due = c.cancelBy || c.deadline || '';
+      const d = daysLeft(due);
+      const urgent = d !== null && d > -1 && d <= 1;
+      return {c, it, due, d, urgent};
+    }).sort((a,b)=> (a.d===null?999:a.d)-(b.d===null?999:b.d));
+    if(!list.length){ wrap.innerHTML = emptyHTML('还没有标记已领取的福利。打开任意福利详情，点「标记已领取」即可记录自动续费 / 取消期限（保存在本机浏览器）。'); return; }
+    const alert = list.filter(x=>x.urgent).length;
+    let html = alert ? '<div class="remind-alert">⚠ 有 ' + alert + ' 条福利将在 24 小时内到期或扣费，请尽快处理。</div>' : '';
+    html += '<div class="rem-list">' + list.map(x => {
+      const t = x.d===null ? '未设置期限' : (x.d <= 0 ? '已到期/已截止' : (x.urgent ? '⚠ 24 小时内到期' : '距期限 ' + Math.ceil(x.d) + ' 天'));
+      return '<div class="rem-item"><div><h4>' + esc(x.c.title||x.it.title||'') + '</h4><div class="rsub">' +
+        (x.due ? '取消/到期日：' + esc(x.due) + ' · ' : '') + '<b>' + esc(t) + '</b></div></div>' +
+        '<div style="display:flex;gap:8px"><button class="btn btn-ghost" data-detail="' + esc(x.c.id||'') + '">查看</button>' +
+        '<button class="btn btn-ghost" data-unclaim="' + esc(x.c.id||'') + '">移除</button></div></div>';
+    }).join('') + '</div>';
+    wrap.innerHTML = html;
+  }
+  function renderDigest(){
+    const pre = document.getElementById('digest'); if(pre) pre.textContent = DATA.daily || '暂无日报内容，云端巡检后会自动生成。';
+  }
+  function renderSources(){
+    const el = document.getElementById('srcList');
+    el.innerHTML = (SRC||[]).map(s => {
+      const ok = s.ok;
+      const err = s.err ? ' · ' + s.err : '';
+      return '<span class="srcpill ' + (ok?'ok':'err') + '" title="' + esc(err) + '">' + esc(s.name) + ' · ' + esc(s.status||'') + (s.count?' · '+s.count:'') + '</span>';
+    }).join('') || '<span class="srcpill">暂无来源状态</span>';
+  }
+  function renderAll(){ renderStats(); renderToday(); renderSoon(); renderHot(); renderAllGrid(); renderReminders(); renderDigest(); renderSources(); }
+
+  // modal
+  let modalItem = null;
+  function openModal(it){
+    modalItem = it;
+    const dlHtml = it.deadline ? esc(it.deadline) + ' <span class="pill ' + (isSoon(it)?'urgent':'') + '">' + esc(cdText(it.deadline)) + '</span>' : '未注明（以原文为准）';
+    const claim = claimed[it.id];
+    const body = document.getElementById('modalBody');
+    body.innerHTML = '<div class="m-sub"><span class="badge ' + (it.free?'':(it.urgent?'urgent':'hot')) + '">' + (it.free?'免费':(it.urgent?'限时':'福利')) + '</span><span class="badge srcb">' + esc(it.src||'来源') + '</span><span>' + esc(SEC_LABEL[it.section]||'福利') + '</span><span>核实：' + esc(it.verified||'见原文') + '</span></div>' +
+      '<h2>' + esc(it.title) + '</h2>' +
+      '<div class="m-body">' +
+      row('福利内容', esc(it.summary||'暂无摘要，请查看原文。')) +
+      row('原价 / 现价', it.price ? esc(String(it.price)) + ' 元（来源标注）' : '原文未提供可靠价格，见官方入口') +
+      row('领取条件', esc(it.cond||'见原文（是否需要登录/绑卡/实名请自行确认）')) +
+      row('适用地区', esc(it.region||'中国大陆（以原文为准）')) +
+      row('截止时间', dlHtml) +
+      row('领取步骤', '点击下方「前往官方入口」查看原文并按页面提示领取；本页不代操作。') +
+      row('官方入口', '<a href="' + esc(it.url||'#') + '" target="_blank" rel="noopener" style="color:var(--green)">' + esc(it.url||'—') + '</a>') +
+      row('潜在费用', esc(it.cost||'见原文')) +
+      row('核实状态', esc(it.verified||'未核实（聚合来源）')) +
+      row('更新时间', esc(it.updated_at||'—')) +
+      '</div>' +
+      '<div class="m-actions">' +
+      '<button class="btn btn-primary" id="mFav">' + (isFav(it.id)?'★ 已收藏':'☆ 收藏') + '</button>' +
+      '<button class="btn ' + (claim?'btn-amber':'btn-ghost') + '" id="mClaim">' + (claim?'✓ 已记录到期提醒':'标记已领取 / 记到期提醒') + '</button>' +
+      (claim ? '<button class="btn btn-ghost" id="mUnclaim">移除提醒</button>' : '') +
+      '<a class="btn btn-ghost" href="' + esc(it.url||'#') + '" target="_blank" rel="noopener">前往官方领取 ↗</a>' +
+      '</div>';
+    document.getElementById('modal').hidden = false;
+    const favBtn = document.getElementById('mFav'); if(favBtn) favBtn.onclick = ()=>{ toggleFav(it.id); };
+    const clBtn = document.getElementById('mClaim'); if(clBtn) clBtn.onclick = ()=>{ markClaimed(it); };
+    const unBtn = document.getElementById('mUnclaim'); if(unBtn) unBtn.onclick = ()=>{ delete claimed[it.id]; store.set('wr_claimed_v1', claimed); renderReminders(); openModal(it); };
+  }
+  function row(k,v){ return '<div class="m-row"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>'; }
+  function markClaimed(it){
+    const d = window.prompt('记录自动续费 / 取消期限（YYYY-MM-DD，可留空）：', it.deadline || '');
+    if(d === null) return;
+    claimed[it.id] = {id: it.id, title: it.title, url: it.url, deadline: it.deadline||'', cancelBy: (d||'').trim(), at: Date.now()};
+    store.set('wr_claimed_v1', claimed);
+    renderReminders(); openModal(it);
+  }
+  function closeModal(){ document.getElementById('modal').hidden = true; modalItem = null; }
+  document.getElementById('modalClose').onclick = closeModal;
+  document.getElementById('modal').addEventListener('click', e => { if(e.target.id === 'modal') closeModal(); });
+  document.addEventListener('keydown', e => { if(e.key === 'Escape') closeModal(); });
+
+  // events
+  document.addEventListener('click', e => {
+    const favBtn = e.target.closest('[data-fav]');
+    if(favBtn){ e.preventDefault(); toggleFav(favBtn.getAttribute('data-fav')); return; }
+    const dbtn = e.target.closest('[data-detail]');
+    if(dbtn){ e.preventDefault(); const it = ITEMS.find(x=>x.id===dbtn.getAttribute('data-detail')); if(it) openModal(it); return; }
+    const chip = e.target.closest('[data-chip]');
+    if(chip){ state.chip = chip.getAttribute('data-chip'); renderAllGrid(); return; }
+    const un = e.target.closest('[data-unclaim]');
+    if(un){ delete claimed[un.getAttribute('data-unclaim')]; store.set('wr_claimed_v1', claimed); renderReminders(); return; }
+  });
+  const search = document.getElementById('search');
+  search.addEventListener('input', () => { state.q = search.value; renderToday(); renderSoon(); renderHot(); renderAllGrid(); });
+  document.getElementById('sort').addEventListener('change', e => { state.sort = e.target.value; renderAllGrid(); });
+
+  renderAll();
+  // refresh countdowns periodically
+  setInterval(() => { renderToday(); renderSoon(); renderHot(); renderAllGrid(); renderReminders(); }, 60000);
+})();
+</script>
+</body>
+</html>

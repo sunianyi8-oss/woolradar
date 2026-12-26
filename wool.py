@@ -34,6 +34,7 @@ DATA.mkdir(parents=True, exist_ok=True)
 DB = DATA / "wool.db"
 CFG = ROOT / "config.json"
 DASH = DATA / "dashboard.html"
+DASH_TEMPLATE_FILE = ROOT / "dashboard_template.html"
 PHONE_DASH_DIR = Path("/sdcard/Download/DSH-Go/woolradar")
 UA = ("Mozilla/5.0 (Linux; Android 14; WeaveWoolRadar/1.0) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36")
@@ -446,6 +447,66 @@ def fetch_iqnew():
     return out
 
 
+def fetch_exskill():
+    """Exskill（StackPrice）公开 API：免费 AI 额度与免费工具。"""
+    out = []
+    try:
+        mj = get_json("https://stack.exskill.com/api/models.json", timeout=25)
+        for m in (mj.get("models") or []):
+            tier = str(m.get("free_tier") or "")
+            if "免费" not in tier:
+                continue
+            name = m.get("name") or m.get("slug") or ""
+            if not name:
+                continue
+            summary = f"{m.get('provider','')} · 免费额度：{tier} · 上下文 {m.get('context_label','')}"
+            if m.get("best_for"):
+                summary += f" · {m.get('best_for')}"
+            out.append({"src": "Exskill", "title": f"Exskill 免费AI额度 · {name}（{m.get('provider','')}）",
+                        "summary": summary, "url": m.get("page") or "https://wool.exskill.com/zh",
+                        "price": None, "published_at": None, "cat_raw": "Exskill"})
+    except Exception:
+        pass
+    try:
+        tj = get_json("https://stack.exskill.com/api/tools.json", timeout=25)
+        for cat in (tj.get("categories") or []):
+            for it in (cat.get("items") or []):
+                price = str(it.get("price_zh") or "")
+                if not price.startswith("免费"):
+                    continue
+                name = it.get("name") or ""
+                if not name:
+                    continue
+                summary = f"{cat.get('zh','')} · {price} · {str(it.get('desc_zh') or '')[:160]}"
+                out.append({"src": "Exskill", "title": f"Exskill 免费软件工具 · {name}",
+                            "summary": summary, "url": it.get("url") or "https://wool.exskill.com/zh",
+                            "price": None, "published_at": None, "cat_raw": "Exskill"})
+    except Exception:
+        pass
+    if not out:
+        raise RuntimeError("Exskill API 无可用免费条目或全部失败")
+    return out
+
+
+def fetch_linuxdo():
+    """LINUX DO 福利区（Discourse 公开 JSON）；被 Cloudflare 拦截时由调用方记录失败。"""
+    j = get_json("https://linux.do/c/welfare/36.json?page=0", timeout=25)
+    topics = ((j.get("topic_list") or {}).get("topics") or [])
+    out = []
+    for t in topics:
+        title = (t.get("title") or "").strip()
+        tid = t.get("id")
+        if not title or not tid:
+            continue
+        slug = t.get("slug") or "topic"
+        out.append({"src": "LINUX DO", "title": title, "summary": title,
+                    "url": f"https://linux.do/t/{slug}/{tid}", "price": None,
+                    "published_at": None, "cat_raw": "welfare"})
+    if not out:
+        raise RuntimeError("LINUX DO 返回空列表")
+    return out
+
+
 # ---------------------------------------------------------------- 入库
 
 def urlkey_of(url):
@@ -548,8 +609,10 @@ def check(con):
         ("Epic 免费游戏", fetch_epic),
         ("爱Q生活网", fetch_iqnew),
         ("free-for.dev", fetch_freefordev),
+        ("Exskill", fetch_exskill),
+        ("LINUX DO", fetch_linuxdo),
     ]
-    with ThreadPoolExecutor(max_workers=4) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         futs = [ex.submit(run, n, f) for n, f in jobs]
         for fu in futs:
             name, ok, v, err = fu.result()
@@ -600,8 +663,6 @@ def check(con):
         set_src(con, "OpenRouter", False, err=f"{type(e).__name__}: {e}")
         results["OpenRouter"] = ("ERR", f"{type(e).__name__}: {e}")
 
-    # 已知不可达的源：只记录，不阻断
-    results["LINUX DO 福利区"] = ("SKIP", "本机网络连不通（curl 超时）；用线报酷/Freebie Radar 替代")
     state_set(con, "last_check", ts())
     return results
 
@@ -641,36 +702,49 @@ def hourly(con):
     return body
 
 
-def daily(con, force=False):
+def _latest_daily_slot(n):
+    if n.hour >= 20:
+        return n.strftime("%Y-%m-%d") + " 20"
+    if n.hour >= 8:
+        return n.strftime("%Y-%m-%d") + " 08"
+    return None
+
+
+def daily(con, force=False, slot=None):
+    """每天 08:00 / 20:00 两个窗口，全天最多主动推荐 5 条；无合适内容不发送。"""
     n = now()
-    stamp = n.strftime("%Y-%m-%d")
-    if not force and state_get(con, "last_daily") == stamp:
+    day = n.strftime("%Y-%m-%d")
+    if slot is None:
+        slot = _latest_daily_slot(n)
+        if slot is None:
+            if not force:
+                return None
+            slot = day + " 08"
+    if not force and state_get(con, "last_daily") == slot:
         return None
     day0 = day_start(n)
-    items = con.execute("SELECT * FROM items WHERE first_seen>=? ORDER BY urgent DESC, score DESC LIMIT 40", (day0,)).fetchall()
-    counts = {c: 0 for c in CAT_ORDER}
-    urgent_n = 0
-    for it in items:
-        if it["cat"] in counts:
-            counts[it["cat"]] += 1
-        if it["urgent"]:
-            urgent_n += 1
-    body = f"📰 今日羊毛日报 · {n.strftime('%Y-%m-%d')}（周{WEEK[n.weekday()]}）\n"
-    body += f"今日新增 {len(items)} 条 · 限量 {urgent_n} 条 · "
-    body += " ".join(f"{CAT_SHORT[c]} {counts[c]}" for c in CAT_ORDER) + "\n"
-    body += "（每条：活动内容 / 条件 / 截止 / 入口 / 费用；涉及登录、付款、个人信息的只记录，需你自己操作）\n\n"
-    for c in CAT_ORDER:
-        sub = [it for it in items if it["cat"] == c]
-        if not sub:
-            continue
-        body += f"━━ {CAT_LABEL[c]} ({len(sub)}) ━━\n"
-        for i, it in enumerate(sub[:8], 1):
-            body += fmt_item(it, i) + "\n\n"
-    if not items:
-        body += "（今日暂无新增，或源全部不可达）"
-    con.execute("INSERT INTO digests(kind,stamp,body,created_at) VALUES('daily',?,?,?)", (stamp, body, ts()))
+    pushed_today = con.execute("SELECT COUNT(*) n FROM items WHERE pushed_daily LIKE ?", (day + "%",)).fetchone()["n"]
+    remaining = max(0, 5 - pushed_today)
+    if remaining <= 0:
+        state_set(con, "last_daily", slot)
+        return None
+    rows = con.execute(
+        "SELECT * FROM items WHERE first_seen>=? AND pushed_daily IS NULL "
+        "ORDER BY urgent DESC, score DESC, first_seen DESC LIMIT ?",
+        (day0, remaining)).fetchall()
+    if not rows:
+        state_set(con, "last_daily", slot)
+        return None
+    body = f"📰 今日羊毛日报 · {day}（周{WEEK[n.weekday()]}）\n"
+    body += f"每天最多推荐 5 条高价值福利 · 本轮精选 {len(rows)} 条（今日已推 {pushed_today} 条）\n\n"
+    for i, it in enumerate(rows, 1):
+        body += fmt_item(it, i) + "\n\n"
+    body += "完整列表与更多福利：https://mrsu.store/\n"
+    stamp = day
+    con.executemany("UPDATE items SET pushed_daily=? WHERE id=?", [(stamp, it["id"]) for it in rows])
+    con.execute("INSERT INTO digests(kind,stamp,body,created_at) VALUES('daily',?,?,?)", (slot, body, ts()))
     con.commit()
-    state_set(con, "last_daily", stamp)
+    state_set(con, "last_daily", slot)
     ok, info = wxpusher_send("今日羊毛日报", body)
     print(("WXPUSHER_OK " if ok else "WXPUSHER_SKIP ") + info)
     return body
@@ -678,93 +752,96 @@ def daily(con, force=False):
 
 # ---------------------------------------------------------------- 面板
 
-def esc(s):
-    return html.escape(s or "", quote=True)
+VERIFIED_MAP = [
+    ("Epic", "已核验 · 官方 API"),
+    ("OpenRouter", "已核验 · 官方 API"),
+    ("Exskill", "官方比价数据"),
+    ("free-for.dev", "官方清单"),
+    ("LINUX DO", "社区来源 · 未逐一核实"),
+]
+GAME_KW_RE = re.compile(r"(epic|steam|游戏|限免游戏|switch|xbox|psn|dlc|试玩)", re.I)
+
+
+def verified_label(src):
+    s = src or ""
+    for key, label in VERIFIED_MAP:
+        if key.lower() in s.lower():
+            return label
+    return "聚合来源 · 未逐一核实"
+
+
+def section_of(it):
+    text = (it["title"] or "") + " " + (it["summary"] or "")
+    if GAME_KW_RE.search(text):
+        return "games"
+    c = it["cat"] or ""
+    if c in ("ai", "software", "shopping", "telco"):
+        return {"ai": "ai", "software": "software", "shopping": "shopping", "telco": "life"}[c]
+    if c == "cloud":
+        return "dev"
+    if re.search(r"(api|token|额度|模型|gpt|claude|gemini|ai)", text, re.I):
+        return "ai"
+    if re.search(r"(vps|服务器|域名|云|github|开发者|免费额度)", text, re.I):
+        return "dev"
+    return "other"
+
+
+def safe_url(u):
+    u = (u or "").strip()
+    if u.startswith("http://") or u.startswith("https://"):
+        return u
+    return ""
 
 
 def render_dashboard(con):
     n = now()
-    day0 = day_start(n)
-    items = con.execute("SELECT * FROM items ORDER BY first_seen DESC LIMIT 200").fetchall()
-    today = [it for it in items if it["first_seen"] >= day0]
-    urgent = [it for it in items if it["urgent"] and it["first_seen"] >= day0]
+    today = n.strftime("%Y-%m-%d")
+    rows = con.execute("SELECT * FROM items ORDER BY first_seen DESC LIMIT 600").fetchall()
+    items = []
+    for it in rows:
+        deadline = (it["deadline"] or "").strip()
+        if deadline and deadline < today:
+            continue
+        text = (it["title"] or "") + " " + (it["summary"] or "")
+        first_seen = int(it["first_seen"] or 0)
+        day = datetime.fromtimestamp(first_seen, app_timezone()).strftime("%Y-%m-%d") if first_seen else ""
+        updated = datetime.fromtimestamp(first_seen, app_timezone()).strftime("%Y-%m-%d %H:%M") if first_seen else ""
+        items.append({
+            "id": it["id"], "title": it["title"] or "", "summary": (it["summary"] or "")[:400],
+            "url": safe_url(it["url"]), "src": it["src"] or "", "cat": it["cat"] or "",
+            "section": section_of(it), "deadline": deadline,
+            "cond": it["cond"] or "", "cost": it["cost"] or "",
+            "price": it["price"], "urgent": bool(it["urgent"]), "score": int(it["score"] or 0),
+            "free": (it["cost"] == "免费") or bool(FREE_RE.search(text)),
+            "verified": verified_label(it["src"]),
+            "day": day, "first_seen": first_seen, "updated_at": updated,
+            "region": "中国大陆（以原文为准）",
+        })
+    srcs = []
+    for s in con.execute("SELECT * FROM srcs ORDER BY name").fetchall():
+        ok_tm = s["last_ok"] or 0
+        err_at = s["last_err_at"] or 0
+        ok = bool(ok_tm) and (not s["last_err"] or ok_tm >= err_at)
+        srcs.append({
+            "name": s["name"], "ok": ok,
+            "status": "正常" if ok else ("最近失败" if ok_tm else "从未成功"),
+            "count": s["last_count"] or 0,
+            "err": (s["last_err"] or "")[:80],
+        })
     daily_row = con.execute("SELECT * FROM digests WHERE kind='daily' ORDER BY id DESC LIMIT 1").fetchone()
-    hr_row = con.execute("SELECT * FROM digests WHERE kind='hourly' ORDER BY id DESC LIMIT 1").fetchone()
-    srcs = con.execute("SELECT * FROM srcs ORDER BY name").fetchall()
-    counts = {c: 0 for c in CAT_ORDER}
-    for it in today:
-        if it["cat"] in counts:
-            counts[it["cat"]] += 1
-
-    def li(it):
-        return (f'<li><a href="{esc(it["url"])}" target="_blank">{esc(it["title"])}</a>'
-                f'<span class="meta">{esc(it["deadline"]) or "—"} · {it["score"]}分</span></li>')
-
-    parts = []
-    parts.append('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">')
-    parts.append('<meta http-equiv="refresh" content="120">')
-    parts.append('<title>羊毛雷达</title>')
-    parts.append('<style>body{font-family:-apple-system,"PingFang SC",sans-serif;margin:0;background:#f5f6f8;color:#1d2129}'
-                 'header{background:#1d2129;color:#fff;padding:14px 16px}header h1{font-size:18px;margin:0}'
-                 'main{padding:12px 14px 40px}.card{background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:12px;'
-                 'box-shadow:0 1px 3px rgba(0,0,0,.06)}h2{font-size:15px;margin:0 0 8px}'
-                 '.metrics{display:flex;gap:10px;flex-wrap:wrap}.m{flex:1 1 70px;background:#f0f2f5;border-radius:10px;'
-                 'padding:8px 10px}.m b{display:block;font-size:20px}.m span{font-size:11px;color:#86909c}'
-                 'ul{padding-left:18px;margin:0}li{margin:4px 0;font-size:13px;line-height:1.5}'
-                 '.meta{color:#86909c;font-size:11px;margin-left:6px}'
-                 '.urgent a{color:#d4380d;font-weight:600}.pre{white-space:pre-wrap;font-size:13px;line-height:1.55;'
-                 'background:#f7f8fa;border-radius:8px;padding:10px;overflow-wrap:anywhere}'
-                 'table{border-collapse:collapse;width:100%;font-size:12px}td,th{padding:4px 6px;border-bottom:1px solid #eee;text-align:left}'
-                 '.ok{color:#1a7f37}.err{color:#c62828}'
-                 '</style>')
-    parts.append('<header><h1>🐑 羊毛雷达</h1><div style="font-size:12px;color:#86909c">'
-                 f'更新 {n.strftime("%Y-%m-%d %H:%M")} · 每 30 分钟自动巡检</div></header><main>')
-
-    # 今日概览
-    parts.append('<div class="card"><h2>今日概览</h2><div class="metrics">')
-    parts.append(f'<div class="m"><b>{len(today)}</b><span>今日新增</span></div>')
-    parts.append(f'<div class="m"><b>{len(urgent)}</b><span>紧急限量</span></div>')
-    for c in CAT_ORDER:
-        parts.append(f'<div class="m"><b>{counts[c]}</b><span>{CAT_SHORT[c]}</span></div>')
-    parts.append('</div></div>')
-
-    # 紧急限量置顶
-    parts.append('<div class="card urgent"><h2>🔴 紧急限量置顶</h2>')
-    if urgent:
-        parts.append('<ul>' + "".join(li(it) for it in urgent[:10]) + '</ul>')
-    else:
-        parts.append('<p style="color:#86909c;font-size:13px">今日暂无</p>')
-    parts.append('</div>')
-
-    # 五类分区
-    for c in CAT_ORDER:
-        sub = [it for it in items if it["cat"] == c][:8]
-        parts.append(f'<div class="card"><h2>{esc(CAT_LABEL[c])}</h2>')
-        if sub:
-            parts.append('<ul>' + "".join(li(it) for it in sub) + '</ul>')
-        else:
-            parts.append('<p style="color:#86909c;font-size:13px">暂无</p>')
-        parts.append('</div>')
-
-    # 日报
-    parts.append('<div class="card"><h2>今日羊毛日报</h2>')
-    if daily_row:
-        parts.append(f'<div class="pre">{esc(daily_row["body"])}</div>')
-    else:
-        parts.append('<p style="color:#86909c;font-size:13px">还未生成（每天 8:00）</p>')
-    parts.append('</div>')
-    if hr_row:
-        parts.append('<div class="card"><h2>最近整点汇总</h2><div class="pre">' + esc(hr_row["body"]) + '</div></div>')
-
-    # 信息源状态
-    parts.append('<div class="card"><h2>信息源状态</h2><table><tr><th>源</th><th>最近成功</th><th>今日</th><th>错误</th></tr>')
-    for s in srcs:
-        ok_tm = datetime.fromtimestamp(s["last_ok"], app_timezone()).strftime("%m-%d %H:%M") if s["last_ok"] else "—"
-        parts.append(f'<tr><td>{esc(s["name"])}</td><td class="{"ok" if s["last_ok"] else "err"}">{ok_tm}</td>'
-                     f'<td>{s["last_count"] or 0}</td><td class="err">{esc((s["last_err"] or "")[:60])}</td></tr>')
-    parts.append('</table></div></main>')
-
-    html_text = "".join(parts)
+    payload = {
+        "generated_at": n.strftime("%Y-%m-%d %H:%M"),
+        "today": today,
+        "items": items,
+        "sources": srcs,
+        "daily": (daily_row["body"] if daily_row else "")[:3000],
+    }
+    data_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
+    try:
+        tpl = DASH_TEMPLATE_FILE.read_text(encoding="utf-8")
+    except Exception:
+        tpl = "<!doctype html><meta charset='utf-8'><title>苏念一专属羊毛雷达</title><pre>__DATA__</pre>"
+    html_text = tpl.replace("__DATA__", data_json)
     DASH.write_text(html_text, encoding="utf-8")
     try:
         PHONE_DASH_DIR.mkdir(parents=True, exist_ok=True)
@@ -810,11 +887,10 @@ def main():
             print(f"跳过抓取（{ts() - last}s 前刚抓过）")
         out = ""
         daily_sent = False
-        if n.hour >= 8:
-            body = daily(con)
-            if body:
-                out += "===DAILY===\n" + body + "\n===END===\n"
-                daily_sent = True
+        body = daily(con)
+        if body:
+            out += "===DAILY===\n" + body + "\n===END===\n"
+            daily_sent = True
         if not daily_sent:
             body = hourly(con)
             if body:
